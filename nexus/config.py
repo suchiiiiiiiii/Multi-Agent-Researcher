@@ -10,8 +10,7 @@ def _int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    model: str = os.getenv("NEXUS_MODEL", "gemini-2.5-flash-lite")
-    writer_model: str = os.getenv("NEXUS_WRITER_MODEL", os.getenv("NEXUS_MODEL", "gemini-2.5-flash-lite"))
+    # Model names come from nexus.llm (per provider), overridable with NEXUS_MODEL / NEXUS_WRITER_MODEL.
     max_sub_questions: int = _int("NEXUS_MAX_SUB_QUESTIONS", 4)
     results_per_query: int = _int("NEXUS_RESULTS_PER_QUERY", 5)
     pages_per_question: int = _int("NEXUS_PAGES_PER_QUESTION", 3)

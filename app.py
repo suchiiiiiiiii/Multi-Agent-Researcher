@@ -64,7 +64,9 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    from nexus.llm import describe
+
+    return {"status": "ok", "llm": describe()}
 
 
 @app.get("/api/research/stream")

@@ -2,6 +2,8 @@
 langgraph>=0.3
 langchain-core>=0.3.50
 langchain-google-genai>=2.0
+langchain-groq>=0.2
+langchain-ollama>=0.2       # optional, local models
 
 # Search + reading
 tavily-python>=0.5

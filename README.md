@@ -52,7 +52,7 @@ The critic is an LLM judge. Before trusting small differences, label ~50 reports
 ## Run it
 
 ```bash
-cp .env.example .env            # GOOGLE_API_KEY, TAVILY_API_KEY
+cp .env.example .env            # TAVILY_API_KEY + one LLM key (Gemini, Groq, Mistral) or Ollama
 pip install -r requirements-dev.txt
 uvicorn app:app --reload        # http://localhost:8000
 python -m nexus "state of solid-state batteries"   # CLI
@@ -66,6 +66,7 @@ Deploy: the Dockerfile runs on Cloud Run, Render or Fly. Runs take a minute or m
 - **Orchestrator-worker, not a chain.** Each researcher has its own context window, so breadth does not crowd out depth.
 - **Verify, then critique.** The verifier handles grounding; the critic only judges coverage and depth, so neither job dilutes the other.
 - **Bounded loops.** Follow-up rounds, sub-questions and pages per question are capped (`NEXUS_*` env vars) to keep cost predictable.
+- **Provider-agnostic.** `LLM_PROVIDER` switches between Gemini, Groq, Mistral and local Ollama; on Groq, a small model handles the many worker calls and a larger one writes the report.
 - **Testable by design.** Nodes talk to a small `Deps` interface (LLM, search, scrape), so the whole graph runs offline in tests.
 
 ## Roadmap

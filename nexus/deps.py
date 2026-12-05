@@ -35,16 +35,24 @@ class Deps:
 
     # ---- LLM -------------------------------------------------------------
     def _llm(self, writer: bool = False):
-        name = self.settings.writer_model if writer else self.settings.model
-        if name not in self._llms:
-            from langchain_google_genai import ChatGoogleGenerativeAI
+        from nexus.llm import make_llm, model_names
 
-            self._llms[name] = ChatGoogleGenerativeAI(model=name, temperature=0, max_retries=2)
+        worker, writer_model = model_names()
+        name = writer_model if writer else worker
+        if name not in self._llms:
+            self._llms[name] = make_llm(name)
         return self._llms[name]
 
     def structured(self, schema, messages, writer: bool = False):
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
-        return self._llm(writer).with_structured_output(schema).invoke(messages, config=cfg)
+        llm = self._llm(writer)
+        try:
+            return llm.with_structured_output(schema).invoke(messages, config=cfg)
+        except Exception as exc:
+            # Some provider/model pairs reject tool calling but support JSON schema output.
+            if "rate" in str(exc).lower() or "429" in str(exc):
+                raise
+            return llm.with_structured_output(schema, method="json_schema").invoke(messages, config=cfg)
 
     def text(self, messages, writer: bool = False) -> str:
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
