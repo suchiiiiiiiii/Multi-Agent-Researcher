@@ -1,6 +1,7 @@
 """Nexus web app: FastAPI + Server-Sent Events streaming of real agent progress."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import time
@@ -18,6 +19,7 @@ from nexus.graph import graph  # noqa: E402
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 RUNS_PER_HOUR = int(os.getenv("RUNS_PER_HOUR", "6"))
+HEARTBEAT_SECONDS = 10
 _hits: dict[str, deque] = {}
 
 app = FastAPI(title="Nexus Research", version="2.0.0")
@@ -80,8 +82,21 @@ async def research_stream(request: Request, topic: str = Query(min_length=3, max
         config = {"configurable": {"deps": Deps()}, "callbacks": [usage], "recursion_limit": 50}
         started = time.perf_counter()
         final: dict = {}
+        stream = graph.astream({"topic": topic.strip()}, config, stream_mode="updates").__aiter__()
+        pending = None
         try:
-            async for chunk in graph.astream({"topic": topic.strip()}, config, stream_mode="updates"):
+            while True:
+                pending = pending or asyncio.ensure_future(stream.__anext__())
+                done, _ = await asyncio.wait({pending}, timeout=HEARTBEAT_SECONDS)
+                if not done:
+                    # Keep proxies and serverless hosts from closing a quiet stream while agents work.
+                    yield ": keep-alive\n\n"
+                    continue
+                try:
+                    chunk = pending.result()
+                except StopAsyncIteration:
+                    break
+                pending = None
                 for node, update in chunk.items():
                     if node == "finalize":
                         final = update

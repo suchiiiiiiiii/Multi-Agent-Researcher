@@ -59,7 +59,9 @@ python -m nexus "state of solid-state batteries"   # CLI
 pytest -q                       # offline tests with a fake LLM and search
 ```
 
-Deploy: the Dockerfile runs on Cloud Run, Render or Fly. Runs take a minute or more and stream over SSE, so long-running hosts suit it better than short serverless functions.
+Deploy for free on **Vercel Hobby**: `vercel.json` sets the function limit to 300 s (a run takes 1-2.5 min) and the
+progress stream sends keep-alives. Add `TAVILY_API_KEY`, `GROQ_API_KEY` and `LLM_PROVIDER=groq` as environment
+variables in the Vercel project. The `Dockerfile` also runs on any container host.
 
 ## Design decisions
 
