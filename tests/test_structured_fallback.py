@@ -100,3 +100,25 @@ def test_json_schema_result_dict_is_validated(monkeypatch):
                                         "function_calling": TOOL_FAIL})
     out = d.structured(Plan, "x")
     assert isinstance(out, Plan) and out.sub_questions[0].question == "q"
+
+
+def test_writer_falls_back_to_worker_model_on_rate_limit(monkeypatch):
+    monkeypatch.setattr("nexus.llm.model_names", lambda: ("small", "big"))
+    d = Deps()
+    used = []
+
+    class M:
+        def __init__(self, name):
+            self.name = name
+
+        def invoke(self, messages, config=None):
+            used.append(self.name)
+            if self.name == "big":
+                raise Exception("Error code: 429 rate limit reached for model big (tokens per minute)")
+
+            class R:
+                content = "report"
+            return R()
+
+    monkeypatch.setattr(d, "_llm", lambda writer=False, model=None: M(model or ("big" if writer else "small")))
+    assert d.text("write", writer=True) == "report" and used == ["big", "small"]

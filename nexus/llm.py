@@ -35,7 +35,7 @@ def model_names() -> tuple[str, str]:
     return worker, os.getenv("NEXUS_WRITER_MODEL", writer if "NEXUS_MODEL" not in os.environ else worker)
 
 
-def make_llm(model: str):
+def make_llm(model: str, max_tokens: int | None = None):
     name = provider()
     if name == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -46,8 +46,9 @@ def make_llm(model: str):
 
         # Free-tier token-per-minute limits are tight; retries back off and honour retry-after.
         # gpt-oss models reason before answering: low effort + room for output avoids truncated JSON.
-        kwargs = {"model": model, "temperature": 0, "max_retries": 6,
-                  "max_tokens": int(os.getenv("NEXUS_MAX_OUTPUT_TOKENS", "8192"))}
+        # Groq counts prompt + max_tokens against the tokens-per-minute limit, so keep max_tokens modest
+        # (free tier: about 8k TPM on gpt-oss-120b); the caller sets it per role.
+        kwargs = {"model": model, "temperature": 0, "max_retries": 4, "max_tokens": max_tokens or 2048}
         if "gpt-oss" in model:
             kwargs["reasoning_effort"] = os.getenv("NEXUS_REASONING_EFFORT", "low")
         return ChatGroq(**kwargs)

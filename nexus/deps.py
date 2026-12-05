@@ -75,14 +75,16 @@ class Deps:
         self.callbacks: list = []  # used outside LangGraph runs (baseline/evals)
 
     # ---- LLM -------------------------------------------------------------
-    def _llm(self, writer: bool = False):
+    def _llm(self, writer: bool = False, model: str | None = None):
         from nexus.llm import make_llm, model_names
 
         worker, writer_model = model_names()
-        name = writer_model if writer else worker
-        if name not in self._llms:
-            self._llms[name] = make_llm(name)
-        return self._llms[name]
+        name = model or (writer_model if writer else worker)
+        limit = int(os.getenv("NEXUS_WRITER_MAX_TOKENS", "4096")) if writer else int(os.getenv("NEXUS_MAX_OUTPUT_TOKENS", "2048"))
+        key = f"{name}:{limit}"
+        if key not in self._llms:
+            self._llms[key] = make_llm(name, max_tokens=limit)
+        return self._llms[key]
 
     def structured(self, schema, messages, writer: bool = False):
         """Structured output, trying the ways providers support it until one parses.
@@ -128,7 +130,17 @@ class Deps:
 
     def text(self, messages, writer: bool = False) -> str:
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
-        return content_text(self._llm(writer).invoke(messages, config=cfg).content)
+        try:
+            return content_text(self._llm(writer).invoke(messages, config=cfg).content)
+        except Exception as exc:
+            from nexus.llm import model_names
+
+            worker, writer_model = model_names()
+            if not (writer and is_rate_limit(exc) and worker != writer_model):
+                raise
+            # The writer model's quota is separate from the worker's: fall back instead of failing the run.
+            log.warning("writer model %s rate-limited; writing with %s instead", writer_model, worker)
+            return content_text(self._llm(True, model=worker).invoke(messages, config=cfg).content)
 
     # ---- Search ----------------------------------------------------------
     def search(self, query: str, angle: str, k: int) -> list[dict]:
