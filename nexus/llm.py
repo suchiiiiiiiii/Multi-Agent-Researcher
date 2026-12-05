@@ -13,7 +13,7 @@ DEFAULTS = {
     "gemini": ("gemini-2.5-flash-lite", "gemini-2.5-flash-lite"),
     "groq": ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
     "mistral": ("mistral-small-latest", "mistral-small-latest"),
-    "ollama": ("llama3.1", "llama3.1"),
+    "ollama": ("qwen2.5:7b", "qwen2.5:7b"),
 }
 
 
@@ -52,7 +52,9 @@ def make_llm(model: str):
         return ChatMistralAI(model=model, temperature=0, max_retries=3)
     from langchain_ollama import ChatOllama
 
-    return ChatOllama(model=model, temperature=0, base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"))
+    # Ollama's default context window (2-4k tokens) silently truncates research prompts.
+    return ChatOllama(model=model, temperature=0, base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+                      num_ctx=int(os.getenv("OLLAMA_NUM_CTX", "16384")))
 
 
 def describe() -> str:
