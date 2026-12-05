@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections import deque
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -20,7 +22,28 @@ STATIC = os.path.join(os.path.dirname(__file__), "static")
 RUNS_PER_HOUR = int(os.getenv("RUNS_PER_HOUR", "6"))
 _hits: dict[str, deque] = {}
 
-app = FastAPI(title="Nexus Research", version="2.0.0")
+APP_NAME = "Nexus"
+
+
+def local_url() -> str:
+    """The address to open locally, from --port / PORT, matching how the server was started."""
+    port = os.getenv("PORT", "")
+    argv = sys.argv
+    for i, arg in enumerate(argv):
+        if arg == "--port" and i + 1 < len(argv):
+            port = argv[i + 1]
+        elif arg.startswith("--port="):
+            port = arg.split("=", 1)[1]
+    return f"http://localhost:{port or 8000}"
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    print(f"\n  {APP_NAME} is running → {local_url()}\n  (press Ctrl+C to stop)\n", flush=True)
+    yield
+
+
+app = FastAPI(title="Nexus Research", version="2.0.0", lifespan=lifespan)
 
 
 def _allow(ip: str) -> bool:
@@ -101,4 +124,5 @@ async def research_stream(request: Request, topic: str = Query(min_length=3, max
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
+    # Local runs bind to localhost; containers/hosts set HOST=0.0.0.0 (the Dockerfile and procfile use uvicorn directly).
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", 8000)))
