@@ -35,18 +35,16 @@ Sub-questions researched:
 Findings:
 {findings}"""
 
-VERIFIER = """You are a strict fact-checker for a report on "{topic}".
-For each numbered claim decide two things:
-1. supported: does the text of its cited source(s) support it? Only if the source states it or it follows
-   directly. Wrong numbers, dates, or stronger wording than the source = not supported.
-2. on_topic: is the claim about "{topic}"? A claim about a different technology or product, even a related
-   one, is off topic.
+VERIFIER = """You are a careful fact-checker for a report on "{topic}".
+Each numbered claim is followed by the passages of its cited source(s) that are most relevant to it.
+For each claim decide:
+1. supported: do the passages support it? Paraphrase, summarising and rounding are fine. Mark it
+   unsupported only if the passages contradict it, give different numbers or dates, say something
+   weaker, or do not mention it at all.
+2. on_topic: is the claim about "{topic}"? A claim about a different subject is off topic.
 
-Claims:
-{claims}
-
-Source excerpts:
-{sources}"""
+Claims and evidence:
+{claims}"""
 
 CRITIC = """You are a demanding research editor. Review the report on "{topic}".
 Score it 1-10 for coverage of the topic, depth, balance and use of evidence (citations are already checked).

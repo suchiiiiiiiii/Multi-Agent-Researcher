@@ -419,7 +419,7 @@ function handle(e){
     case 'draft':
       run.plan.forEach(p=>{ if(p.status!=='done') p.status='empty'; }); S.research='done'; S.draft='active'; break;
     case 'verify':
-      run.verify=e; run.removed=run.removed.concat(e.removed||[]); S.draft='done'; S.verify='done'; S.critique='active'; break;
+      run.verify=e; run.removed=e.removed||[]; S.draft='done'; S.verify='done'; S.critique='active'; break;
     case 'critique':
       run.critique=e;
       if(e.will_research_more){ run.rounds++; (e.follow_up_questions||[]).forEach(q=>run.plan.push({question:q,angle:'web',status:'running',round:run.rounds}));

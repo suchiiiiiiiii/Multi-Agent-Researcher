@@ -18,6 +18,7 @@ from langgraph.types import Send
 from nexus import prompts
 from nexus.citations import (
     CITE_RE,
+    best_passages,
     citation_coverage,
     normalize_citations,
     normalize_url,
@@ -126,12 +127,15 @@ def verify(state: ResearchState, config: RunnableConfig) -> dict:
     if not claims:
         return {"verification": {"checked": 0, "supported": 0, "removed": []}}
     src_by_id = {src["id"]: src for src in state["sources"]}
-    used = sorted({sid for c in claims for sid in c["sources"]}, key=lambda x: int(x[1:]))
-    excerpts = "\n\n".join(f"[{sid}] {src_by_id[sid]['title']}\n{src_by_id[sid]['content'][: s.excerpt_chars]}"
-                           for sid in used if sid in src_by_id)
-    claim_list = "\n".join(f"{c['id']}. {c['text']}" for c in claims)
+    # Per-claim evidence: the most relevant passages of each cited source, from anywhere in the page.
+    blocks = []
+    for c in claims:
+        evidence = "\n".join(
+            f"   [{sid}] {src_by_id[sid]['title']}: {best_passages(src_by_id[sid]['content'], c['text'], k=2, window=s.excerpt_chars // 3)}"
+            for sid in c["sources"] if sid in src_by_id)
+        blocks.append(f"{c['id']}. {c['text']}\n{evidence or '   (no source text available)'}")
     result: Verification = deps.structured(
-        Verification, prompts.VERIFIER.format(topic=state["topic"], claims=claim_list, sources=excerpts))
+        Verification, prompts.VERIFIER.format(topic=state["topic"], claims="\n\n".join(blocks)))
     unsupported_ids = {v.claim_id for v in result.verdicts if not v.supported}
     off_topic_ids = {v.claim_id for v in result.verdicts if v.supported and not v.on_topic}
     removed = [c["text"] for c in claims if c["id"] in unsupported_ids | off_topic_ids]

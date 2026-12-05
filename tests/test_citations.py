@@ -81,3 +81,20 @@ def test_grouped_citations_are_split():
 
     assert normalize_citations("A [S3, S6]. B [S1;S2]. C [S4].") == "A [S3][S6]. B [S1][S2]. C [S4]."
     assert cited_ids(normalize_citations("X [S2, S9].")) == ["S2", "S9"]
+
+
+def test_arxiv_versions_dedupe():
+    urls = ["https://arxiv.org/pdf/2312.10997.pdf", "https://arxiv.org/pdf/2312.10997", "https://arxiv.org/abs/2312.10997v5"]
+    assert {normalize_url(u) for u in urls} == {"https://arxiv.org/abs/2312.10997"}
+    srcs = register_sources([{"url": u, "content": "x"} for u in urls])
+    assert len(srcs) == 1
+
+
+def test_best_passages_finds_evidence_deep_in_the_page():
+    from nexus.citations import best_passages
+
+    filler = "Unrelated introduction text about the company history and its offices. " * 60
+    page = filler + "Toyota plans to launch all-solid-state batteries in 2027 for its first EVs. " + filler
+    out = best_passages(page, "Toyota targets 2027 for solid-state batteries", k=1, window=300)
+    assert "2027" in out and "Toyota" in out
+    assert len(out) <= 300

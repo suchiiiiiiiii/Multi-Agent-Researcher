@@ -16,10 +16,45 @@ WEAK = ("marketresearch", "dataintelo", "marketsandmarkets", "precedenceresearch
 LOW_VALUE = ("youtube.com", "tiktok.com", "facebook.com", "instagram.com", "pinterest.")
 
 
+ARXIV_RE = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?", re.I)
+WORD_RE = re.compile(r"[a-z0-9]+")
+STOP = set("the a an and or of to in on for with by is are was were be been as at from that this it its than "
+           "which who what how into over under about between more most less their they have has had can will".split())
+
+
 def normalize_url(url: str) -> str:
+    """Canonical form for deduplication (also folds arXiv abs/pdf/html and version suffixes)."""
+    m = ARXIV_RE.search(url)
+    if m:
+        return f"https://arxiv.org/abs/{m.group(1)}"
     parts = urlsplit(url.strip())
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower().removeprefix("www."),
                        parts.path.rstrip("/"), parts.query, ""))
+
+
+def _terms(text: str) -> set[str]:
+    return {w for w in WORD_RE.findall(text.lower()) if w not in STOP and len(w) > 1}
+
+
+def best_passages(text: str, claim: str, k: int = 2, window: int = 450) -> str:
+    """The k windows of `text` that share the most terms with `claim` (numbers count double).
+
+    Lets the verifier see the evidence wherever it sits in the page, at a fraction of the tokens.
+    """
+    if not text:
+        return ""
+    want = _terms(claim)
+    if not want:
+        return text[: window * k]
+    step = window // 2
+    scored = []
+    for start in range(0, max(1, len(text) - step), step):
+        chunk = text[start:start + window]
+        have = _terms(chunk)
+        score = sum(2 if t.isdigit() or any(c.isdigit() for c in t) else 1 for t in want & have)
+        scored.append((score, start, chunk))
+    top = sorted(scored, key=lambda x: (-x[0], x[1]))[:k]
+    return " … ".join(c.strip() for _, _, c in sorted(top, key=lambda x: x[1]))
 
 
 def rank_results(results: list[dict]) -> list[dict]:
