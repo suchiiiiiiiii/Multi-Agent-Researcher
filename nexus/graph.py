@@ -29,8 +29,13 @@ from nexus.citations import (
     remove_sentences,
     strip_unknown_citations,
 )
-from nexus.deps import Deps
+import logging
+
+from nexus.deps import Deps, is_rate_limit
 from nexus.schemas import Critique, Findings, Plan, Verification
+
+
+log = logging.getLogger("nexus.graph")
 
 
 class ResearchState(TypedDict, total=False):
@@ -61,10 +66,16 @@ def _deps(config: RunnableConfig) -> Deps:
 def plan(state: ResearchState, config: RunnableConfig) -> dict:
     deps = _deps(config)
     n = deps.settings.max_sub_questions
-    result: Plan = deps.structured(
-        Plan, prompts.PLANNER.format(n=n, topic=state["topic"], today=date.today().isoformat())
-    )
-    qs = [q.model_dump() for q in result.sub_questions[:n]] or [{"question": state["topic"], "angle": "web"}]
+    try:
+        result: Plan = deps.structured(
+            Plan, prompts.PLANNER.format(n=n, topic=state["topic"], today=date.today().isoformat()))
+        qs = [q.model_dump() for q in result.sub_questions[:n]]
+    except Exception as exc:
+        if is_rate_limit(exc):
+            raise
+        log.warning("planner failed, researching the topic directly: %s", exc)
+        qs = []
+    qs = qs or [{"question": state["topic"], "angle": "web"}]
     return {"sub_questions": qs, "iteration": 0}
 
 
@@ -93,7 +104,14 @@ def research(task: ResearchTask, config: RunnableConfig) -> dict:
     ]
     listing = "\n\n".join(f"[{i}] {src['title']} ({src['url']})\n{src['content'][: s.scrape_chars]}"
                           for i, src in enumerate(sources, 1))
-    result: Findings = deps.structured(Findings, prompts.RESEARCHER.format(topic=task["topic"], question=q["question"], sources=listing))
+    try:
+        result: Findings = deps.structured(
+            Findings, prompts.RESEARCHER.format(topic=task["topic"], question=q["question"], sources=listing))
+    except Exception as exc:
+        if is_rate_limit(exc):
+            raise
+        log.warning("researcher failed to extract findings for %r: %s", q["question"], exc)
+        result = Findings()
     findings = [
         {"claim": f.claim, "url": sources[f.source_index - 1]["url"], "question": q["question"]}
         for f in result.findings
@@ -127,31 +145,63 @@ def verify(state: ResearchState, config: RunnableConfig) -> dict:
     if not claims:
         return {"verification": {"checked": 0, "supported": 0, "removed": []}}
     src_by_id = {src["id"]: src for src in state["sources"]}
-    # Per-claim evidence: the most relevant passages of each cited source, from anywhere in the page.
-    blocks = []
-    for c in claims:
+
+    def block(c: dict) -> str:
+        # Per-claim evidence: the most relevant passages of each cited source, from anywhere in the page.
         evidence = "\n".join(
-            f"   [{sid}] {src_by_id[sid]['title']}: {best_passages(src_by_id[sid]['content'], c['text'], k=2, window=s.excerpt_chars // 3)}"
+            f"   [{sid}] {src_by_id[sid]['title']}: "
+            f"{best_passages(src_by_id[sid]['content'], c['text'], k=2, window=s.excerpt_chars // 3)}"
             for sid in c["sources"] if sid in src_by_id)
-        blocks.append(f"{c['id']}. {c['text']}\n{evidence or '   (no source text available)'}")
-    result: Verification = deps.structured(
-        Verification, prompts.VERIFIER.format(topic=state["topic"], claims="\n\n".join(blocks)))
-    unsupported_ids = {v.claim_id for v in result.verdicts if not v.supported}
-    off_topic_ids = {v.claim_id for v in result.verdicts if v.supported and not v.on_topic}
+        return f"{c['id']}. {c['text']}\n{evidence or '   (no source text available)'}"
+
+    def check(batch: list[dict]) -> list | None:
+        try:
+            result: Verification = deps.structured(
+                Verification, prompts.VERIFIER.format(topic=state["topic"], claims="\n\n".join(map(block, batch))))
+            return result.verdicts
+        except Exception as exc:
+            if is_rate_limit(exc):
+                raise
+            log.warning("verifier batch failed; keeping %d claims unchecked: %s", len(batch), exc)
+            return None
+
+    # Small batches keep each answer short (no truncated JSON) and run in parallel.
+    size = s.verify_batch
+    batches = [claims[i:i + size] for i in range(0, len(claims), size)]
+    with ThreadPoolExecutor(max_workers=min(3, len(batches))) as pool:
+        outcomes = list(pool.map(check, batches))
+
+    verdicts, unchecked_ids = {}, set()
+    for batch, result in zip(batches, outcomes):
+        ids = {c["id"] for c in batch}
+        if result is None:
+            unchecked_ids |= ids
+        else:
+            verdicts.update({v.claim_id: v for v in result if v.claim_id in ids})
+    unsupported_ids = {i for i, v in verdicts.items() if not v.supported}
+    off_topic_ids = {i for i, v in verdicts.items() if v.supported and not v.on_topic}
     removed = [c["text"] for c in claims if c["id"] in unsupported_ids | off_topic_ids]
+    checked = len(claims) - len(unchecked_ids)
     return {
         "report": remove_sentences(state["report"], set(removed)),
-        "verification": {"checked": len(claims), "supported": len(claims) - len(unsupported_ids),
+        "verification": {"checked": checked, "supported": checked - len(unsupported_ids),
                          "unsupported": len(unsupported_ids), "off_topic": len(off_topic_ids),
-                         "removed": removed},
+                         "unchecked": len(unchecked_ids), "removed": removed},
     }
 
 
 def critique(state: ResearchState, config: RunnableConfig) -> dict:
     deps, s = _deps(config), _deps(config).settings
-    result: Critique = deps.structured(
-        Critique, prompts.CRITIC.format(topic=state["topic"], report=state["report"], k=s.max_followups)
-    )
+    try:
+        result: Critique = deps.structured(
+            Critique, prompts.CRITIC.format(topic=state["topic"], report=state["report"], k=s.max_followups))
+    except Exception as exc:
+        if is_rate_limit(exc):
+            raise
+        log.warning("critic failed; accepting the report without review: %s", exc)
+        return {"critique": {"score": None, "strengths": [], "weaknesses": ["Automatic review was unavailable for this run."],
+                             "off_topic_sections": [], "weak_evidence": [], "follow_up_questions": [],
+                             "will_research_more": False}}
     crit = result.model_dump()
     # Loop on a low score OR on concrete, listed problems: a lenient score alone cannot wave them through.
     has_problems = bool(result.off_topic_sections or result.weak_evidence)
@@ -195,6 +245,7 @@ def finalize(state: ResearchState) -> dict:
         "claims_supported": ver.get("supported", 0),
         "claims_removed": len(ver.get("removed", [])),
         "claims_off_topic": ver.get("off_topic", 0),
+        "claims_unchecked": ver.get("unchecked", 0),
         "citation_coverage": citation_coverage(report),
         "critic_score": state.get("critique", {}).get("score"),
         "research_rounds": 1 + state.get("iteration", 0),

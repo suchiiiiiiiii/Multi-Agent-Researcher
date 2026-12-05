@@ -45,7 +45,12 @@ def make_llm(model: str):
         from langchain_groq import ChatGroq
 
         # Free-tier token-per-minute limits are tight; retries back off and honour retry-after.
-        return ChatGroq(model=model, temperature=0, max_retries=6)
+        # gpt-oss models reason before answering: low effort + room for output avoids truncated JSON.
+        kwargs = {"model": model, "temperature": 0, "max_retries": 6,
+                  "max_tokens": int(os.getenv("NEXUS_MAX_OUTPUT_TOKENS", "8192"))}
+        if "gpt-oss" in model:
+            kwargs["reasoning_effort"] = os.getenv("NEXUS_REASONING_EFFORT", "low")
+        return ChatGroq(**kwargs)
     if name == "mistral":
         from langchain_mistralai import ChatMistralAI
 

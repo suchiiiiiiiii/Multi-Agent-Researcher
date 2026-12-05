@@ -58,3 +58,25 @@ def test_is_rate_limit_ignores_words_containing_rate():
     assert not is_rate_limit(TOOL_FAIL)          # 'generation' contains 'rate'
     assert is_rate_limit(Exception("429 RESOURCE_EXHAUSTED"))
     assert deps_mod.is_rate_limit(Exception("Rate limit reached for model"))
+
+
+class TextLLM(FakeLLM):
+    """Fails both structured methods; plain invoke returns JSON text (JSON-mode path)."""
+
+    def __init__(self, text):
+        super().__init__({"json_schema": TOOL_FAIL, "function_calling": Exception("Failed to parse tool call arguments as JSON")})
+        self.text = text
+
+    def invoke(self, prompt, config=None):
+        class M:
+            content = self.text
+        return M()
+
+
+def test_json_mode_is_the_last_resort(monkeypatch):
+    monkeypatch.setattr("nexus.llm.provider", lambda: "groq")
+    d = Deps()
+    llm = TextLLM('```json\n{"sub_questions": [{"question": "q", "angle": "news"}]}\n```')
+    monkeypatch.setattr(d, "_llm", lambda writer=False: llm)
+    out = d.structured(Plan, "plan this")
+    assert out.sub_questions[0].angle == "news" and llm.calls == ["json_schema", "function_calling"]

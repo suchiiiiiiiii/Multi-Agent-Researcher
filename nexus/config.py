@@ -18,5 +18,6 @@ class Settings:
     max_iterations: int = _int("NEXUS_MAX_ITERATIONS", 1)  # critic-triggered research rounds
     critic_threshold: int = _int("NEXUS_CRITIC_THRESHOLD", 7)
     scrape_chars: int = _int("NEXUS_SCRAPE_CHARS", 4000)
+    verify_batch: int = _int("NEXUS_VERIFY_BATCH", 6)  # claims per verifier call
     excerpt_chars: int = _int("NEXUS_EXCERPT_CHARS", 1500)  # evidence budget per claim and source
     http_timeout: float = float(os.getenv("NEXUS_HTTP_TIMEOUT", "10"))

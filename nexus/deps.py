@@ -4,6 +4,7 @@ The graph only talks to `Deps`, so tests can swap in a fake without network call
 """
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
@@ -12,6 +13,8 @@ from bs4 import BeautifulSoup
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from nexus.config import Settings
+
+log = logging.getLogger("nexus.deps")
 
 ACADEMIC_DOMAINS = ["arxiv.org", "semanticscholar.org", "nature.com", "science.org", "acm.org",
                     "ieee.org", "springer.com", "sciencedirect.com", "pnas.org", "nih.gov"]
@@ -53,25 +56,42 @@ class Deps:
         return self._llms[name]
 
     def structured(self, schema, messages, writer: bool = False):
-        """Structured output with a fallback between the two ways providers support it.
+        """Structured output, trying the ways providers support it until one parses.
 
-        Groq's gpt-oss models are more reliable in JSON-schema mode than with forced tool
-        calls (which can fail with 'tool_use_failed'), so Groq tries JSON schema first.
+        Order on Groq: JSON schema, tool calling, then plain JSON mode parsed by Pydantic.
+        Rate-limit errors are raised immediately (they will not succeed another way).
         """
         from nexus.llm import provider
 
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
         llm = self._llm(writer)
-        methods = ["json_schema", "function_calling"] if provider() == "groq" else ["function_calling", "json_schema"]
+        first = ["json_schema", "function_calling"] if provider() == "groq" else ["function_calling", "json_schema"]
         last_exc: Exception | None = None
-        for method in methods:
+        for method in first + ["json_mode"]:
             try:
+                if method == "json_mode":
+                    return self._json_mode(llm, schema, messages, cfg)
                 return llm.with_structured_output(schema, method=method).invoke(messages, config=cfg)
             except Exception as exc:
                 if is_rate_limit(exc):
                     raise
+                log.warning("structured output via %s failed for %s: %s", method, schema.__name__, str(exc)[:200])
                 last_exc = exc
         raise last_exc
+
+    @staticmethod
+    def _json_mode(llm, schema, messages, cfg):
+        """Ask for a bare JSON object matching the schema and validate it ourselves."""
+        import json as _json
+
+        instructions = ("\n\nRespond with ONLY a JSON object (no prose, no code fences) matching this JSON schema:\n"
+                        + _json.dumps(schema.model_json_schema()))
+        prompt = messages + instructions if isinstance(messages, str) else messages
+        raw = content_text(llm.invoke(prompt, config=cfg).content).strip()
+        if raw.startswith("```"):
+            raw = raw.strip("`").split("\n", 1)[-1].rsplit("```", 1)[0]
+        start, end = raw.find("{"), raw.rfind("}")
+        return schema.model_validate_json(raw[start:end + 1])
 
     def text(self, messages, writer: bool = False) -> str:
         cfg = {"callbacks": self.callbacks} if self.callbacks else None

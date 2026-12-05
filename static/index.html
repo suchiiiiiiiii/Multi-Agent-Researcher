@@ -476,11 +476,11 @@ function renderSteps(){
           p.status==='done'?`${p.sources} sources`:p.status==='empty'?'no results':'searching'}</span></li>`).join('')}</ul>`;
     }
     if(k==='verify' && run.verify){
-      const v=run.verify; detail=`<div class="d">${v.supported} of ${v.checked} cited claims supported by their source</div>`+
+      const v=run.verify; detail=`<div class="d">${v.supported} of ${v.checked} cited claims supported by their source${v.unchecked?` · ${v.unchecked} could not be checked and were kept`:''}</div>`+
         (run.removed.length?`<details class="removed"><summary>${run.removed.length} ${run.removed.length===1?'sentence':'sentences'} removed</summary><ul>${run.removed.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`:'');
     }
     if(k==='critique' && run.critique){
-      const c=run.critique; detail=`<div class="d">Scored ${esc(c.score)}/10 · ${c.will_research_more?'asked for another research round':'accepted the report'}</div>`;
+      const c=run.critique; detail=`<div class="d">${c.score==null?'Automatic review was unavailable for this run':`Scored ${esc(c.score)}/10 · ${c.will_research_more?'asked for another research round':'accepted the report'}`}</div>`;
     }
     return `<li class="step ${S[k]}"><span class="ico" aria-hidden="true"></span><div><h3>${label}</h3>${detail}</div></li>`;
   }).join('');
@@ -536,7 +536,7 @@ function renderReport(){
 function renderReview(){
   const c=run.critique; if(!c) return;
   const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
-  $('review').innerHTML=`<h3>Critic review <span class="score ${c.score<8?'mid':''}">${esc(c.score)}/10</span></h3>
+  $('review').innerHTML=`<h3>Critic review ${c.score==null?'':`<span class="score ${c.score<8?'mid':''}">${esc(c.score)}/10</span>`}</h3>
     <div class="review-cols">${c.strengths?.length?`<div><h4>Strengths</h4><ul>${li(c.strengths)}</ul></div>`:''}
     ${(c.weaknesses?.length||c.weak_evidence?.length)?`<div class="w"><h4>Weaknesses</h4><ul>${li([...(c.weaknesses||[]),...(c.weak_evidence||[])])}</ul></div>`:''}</div>`;
 }

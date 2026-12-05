@@ -51,7 +51,7 @@ def to_event(node: str, update: dict) -> dict | None:
     if node == "verify":
         v = update.get("verification", {})
         return {"type": "verify", "checked": v.get("checked", 0), "supported": v.get("supported", 0),
-                "removed": v.get("removed", [])}
+                "unchecked": v.get("unchecked", 0), "removed": v.get("removed", [])}
     if node == "critique":
         return {"type": "critique", **update["critique"]}
     return None

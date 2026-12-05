@@ -45,3 +45,35 @@ def test_critic_accepts_clean_report():
     deps = Scripted(Critique(score=8, follow_up_questions=["more?"]))
     out = critique(STATE, {"configurable": {"deps": deps}})
     assert out["critique"]["will_research_more"] is False
+
+
+class BatchDeps:
+    """Verifier fake: the batch containing claim 7 fails, others are all supported."""
+
+    def __init__(self):
+        from nexus.config import Settings
+        self.settings = Settings()
+
+    def structured(self, schema, prompt, writer=False):
+        import re
+        ids = [int(x) for x in re.findall(r"^(\d+)\. ", prompt, flags=re.M)]
+        if 7 in ids:
+            raise ValueError("Failed to parse tool call arguments as JSON")
+        return Verification(verdicts=[Verdict(claim_id=i, supported=True) for i in ids])
+
+
+def test_failed_verifier_batch_keeps_claims_unchecked():
+    report = "## F\n\n" + " ".join(f"Fact number {i} is stated here [S1]." for i in range(1, 10))
+    state = {**STATE, "report": report}
+    out = verify(state, {"configurable": {"deps": BatchDeps()}})
+    v = out["verification"]
+    assert v["unchecked"] == 3 and v["checked"] == 6 and v["supported"] == 6 and v["removed"] == []
+    assert out["report"] == report  # nothing removed when a batch could not be checked
+
+
+def test_critic_failure_accepts_report():
+    class Broken(Scripted):
+        def structured(self, schema, prompt, writer=False):
+            raise ValueError("tool_use_failed")
+    out = critique(STATE, {"configurable": {"deps": Broken(None)}})
+    assert out["critique"]["score"] is None and out["critique"]["will_research_more"] is False
