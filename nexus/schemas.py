@@ -37,7 +37,7 @@ class Verification(BaseModel):
 
 
 class Critique(BaseModel):
-    score: int = Field(ge=1, le=10)
+    score: int = Field(description="Overall quality from 1 (poor) to 10 (excellent)")
     strengths: list[str] = Field(default_factory=list)
     weaknesses: list[str] = Field(default_factory=list)
     off_topic_sections: list[str] = Field(default_factory=list, description="Parts of the report not about the topic")

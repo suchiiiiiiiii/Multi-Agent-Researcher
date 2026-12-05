@@ -19,7 +19,7 @@ class FakeLLM:
     def __init__(self, outcomes):
         self.outcomes, self.calls = outcomes, []
 
-    def with_structured_output(self, schema, method=None):
+    def with_structured_output(self, schema, method=None, **kwargs):
         self.calls.append(method)
         return FakeRunnable(self.outcomes[method])
 
@@ -80,3 +80,23 @@ def test_json_mode_is_the_last_resort(monkeypatch):
     monkeypatch.setattr(d, "_llm", lambda writer=False: llm)
     out = d.structured(Plan, "plan this")
     assert out.sub_questions[0].angle == "news" and llm.calls == ["json_schema", "function_calling"]
+
+
+def test_strict_schema_requires_every_field_and_drops_bounds():
+    from nexus.deps import strict_schema
+    from nexus.schemas import Critique, Verification
+
+    v = strict_schema(Verification)
+    verdict = v["$defs"]["Verdict"]
+    assert set(verdict["required"]) == {"claim_id", "supported", "on_topic", "reason"}
+    assert verdict["additionalProperties"] is False and v["additionalProperties"] is False
+    assert "default" not in str(v)
+    c = strict_schema(Critique)
+    assert "minimum" not in c["properties"]["score"] and "maximum" not in c["properties"]["score"]
+
+
+def test_json_schema_result_dict_is_validated(monkeypatch):
+    d, llm = make(monkeypatch, "groq", {"json_schema": {"sub_questions": [{"question": "q", "angle": "web"}]},
+                                        "function_calling": TOOL_FAIL})
+    out = d.structured(Plan, "x")
+    assert isinstance(out, Plan) and out.sub_questions[0].question == "q"

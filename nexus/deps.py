@@ -29,6 +29,35 @@ def content_text(content: Any) -> str:
     return str(content)
 
 
+def strict_schema(model) -> dict:
+    """JSON schema for constrained decoding: every field required, no extra keys, no defaults or bounds.
+
+    Groq's strict mode (gpt-oss models) guarantees output that matches this exactly; the result is then
+    validated against the normal Pydantic model, which still applies defaults and coercion.
+    """
+    import copy
+
+    schema = copy.deepcopy(model.model_json_schema())
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key in ("default", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"):
+                node.pop(key, None)
+            if node.get("type") == "object" or "properties" in node:
+                node["required"] = list(node.get("properties", {}))
+                node["additionalProperties"] = False
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(schema)
+    schema["title"] = model.__name__
+    schema.setdefault("description", (model.__doc__ or model.__name__).strip())
+    return schema
+
+
 def is_rate_limit(exc: Exception) -> bool:
     """True for HTTP 429 / quota errors (checked by status and wording, not loose substrings)."""
     status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
@@ -71,6 +100,10 @@ class Deps:
             try:
                 if method == "json_mode":
                     return self._json_mode(llm, schema, messages, cfg)
+                if method == "json_schema":
+                    out = llm.with_structured_output(strict_schema(schema), method="json_schema", strict=True
+                                                     ).invoke(messages, config=cfg)
+                    return out if isinstance(out, schema) else schema.model_validate(out)
                 return llm.with_structured_output(schema, method=method).invoke(messages, config=cfg)
             except Exception as exc:
                 if is_rate_limit(exc):

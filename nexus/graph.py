@@ -202,6 +202,7 @@ def critique(state: ResearchState, config: RunnableConfig) -> dict:
         return {"critique": {"score": None, "strengths": [], "weaknesses": ["Automatic review was unavailable for this run."],
                              "off_topic_sections": [], "weak_evidence": [], "follow_up_questions": [],
                              "will_research_more": False}}
+    result.score = max(1, min(10, result.score))
     crit = result.model_dump()
     # Loop on a low score OR on concrete, listed problems: a lenient score alone cannot wave them through.
     has_problems = bool(result.off_topic_sections or result.weak_evidence)
