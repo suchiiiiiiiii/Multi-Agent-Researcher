@@ -1,0 +1,60 @@
+import pytest
+
+from nexus import deps as deps_mod
+from nexus.deps import Deps, is_rate_limit
+from nexus.schemas import Plan, SubQuestion
+
+
+class FakeRunnable:
+    def __init__(self, outcome):
+        self.outcome = outcome
+
+    def invoke(self, messages, config=None):
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+class FakeLLM:
+    def __init__(self, outcomes):
+        self.outcomes, self.calls = outcomes, []
+
+    def with_structured_output(self, schema, method=None):
+        self.calls.append(method)
+        return FakeRunnable(self.outcomes[method])
+
+
+def make(monkeypatch, provider, outcomes):
+    monkeypatch.setattr("nexus.llm.provider", lambda: provider)
+    d = Deps()
+    llm = FakeLLM(outcomes)
+    monkeypatch.setattr(d, "_llm", lambda writer=False: llm)
+    return d, llm
+
+
+PLAN = Plan(sub_questions=[SubQuestion(question="q")])
+TOOL_FAIL = Exception("Error code: 400 - tool_use_failed, failed_generation: '**Sub-questions**'")
+
+
+def test_groq_tries_json_schema_first(monkeypatch):
+    d, llm = make(monkeypatch, "groq", {"json_schema": PLAN, "function_calling": TOOL_FAIL})
+    assert d.structured(Plan, "x") == PLAN and llm.calls == ["json_schema"]
+
+
+def test_falls_back_on_tool_use_failed(monkeypatch):
+    d, llm = make(monkeypatch, "gemini", {"function_calling": TOOL_FAIL, "json_schema": PLAN})
+    assert d.structured(Plan, "x") == PLAN and llm.calls == ["function_calling", "json_schema"]
+
+
+def test_rate_limit_is_not_retried_another_way(monkeypatch):
+    d, llm = make(monkeypatch, "groq", {"json_schema": Exception("Error code: 429 rate limit reached"),
+                                        "function_calling": PLAN})
+    with pytest.raises(Exception):
+        d.structured(Plan, "x")
+    assert llm.calls == ["json_schema"]
+
+
+def test_is_rate_limit_ignores_words_containing_rate():
+    assert not is_rate_limit(TOOL_FAIL)          # 'generation' contains 'rate'
+    assert is_rate_limit(Exception("429 RESOURCE_EXHAUSTED"))
+    assert deps_mod.is_rate_limit(Exception("Rate limit reached for model"))

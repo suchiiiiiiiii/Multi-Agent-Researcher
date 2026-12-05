@@ -26,6 +26,15 @@ def content_text(content: Any) -> str:
     return str(content)
 
 
+def is_rate_limit(exc: Exception) -> bool:
+    """True for HTTP 429 / quota errors (checked by status and wording, not loose substrings)."""
+    status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    if status == 429:
+        return True
+    text = str(exc).lower()
+    return any(k in text for k in ("429", "rate limit", "rate_limit", "resource_exhausted", "quota"))
+
+
 class Deps:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
@@ -44,15 +53,25 @@ class Deps:
         return self._llms[name]
 
     def structured(self, schema, messages, writer: bool = False):
+        """Structured output with a fallback between the two ways providers support it.
+
+        Groq's gpt-oss models are more reliable in JSON-schema mode than with forced tool
+        calls (which can fail with 'tool_use_failed'), so Groq tries JSON schema first.
+        """
+        from nexus.llm import provider
+
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
         llm = self._llm(writer)
-        try:
-            return llm.with_structured_output(schema).invoke(messages, config=cfg)
-        except Exception as exc:
-            # Some provider/model pairs reject tool calling but support JSON schema output.
-            if "rate" in str(exc).lower() or "429" in str(exc):
-                raise
-            return llm.with_structured_output(schema, method="json_schema").invoke(messages, config=cfg)
+        methods = ["json_schema", "function_calling"] if provider() == "groq" else ["function_calling", "json_schema"]
+        last_exc: Exception | None = None
+        for method in methods:
+            try:
+                return llm.with_structured_output(schema, method=method).invoke(messages, config=cfg)
+            except Exception as exc:
+                if is_rate_limit(exc):
+                    raise
+                last_exc = exc
+        raise last_exc
 
     def text(self, messages, writer: bool = False) -> str:
         cfg = {"callbacks": self.callbacks} if self.callbacks else None
