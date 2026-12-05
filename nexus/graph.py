@@ -17,6 +17,7 @@ from langgraph.types import Send
 
 from nexus import prompts
 from nexus.citations import (
+    CITE_RE,
     citation_coverage,
     normalize_url,
     cited_ids,
@@ -90,7 +91,7 @@ def research(task: ResearchTask, config: RunnableConfig) -> dict:
     ]
     listing = "\n\n".join(f"[{i}] {src['title']} ({src['url']})\n{src['content'][: s.scrape_chars]}"
                           for i, src in enumerate(sources, 1))
-    result: Findings = deps.structured(Findings, prompts.RESEARCHER.format(question=q["question"], sources=listing))
+    result: Findings = deps.structured(Findings, prompts.RESEARCHER.format(topic=task["topic"], question=q["question"], sources=listing))
     findings = [
         {"claim": f.claim, "url": sources[f.source_index - 1]["url"], "question": q["question"]}
         for f in result.findings
@@ -162,16 +163,23 @@ def after_critique(state: ResearchState) -> list[Send] | str:
     return [Send("research", {"topic": state["topic"], "sub_question": q}) for q in new_qs] or "finalize"
 
 
+def renumber_citations(report: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Renumber cited sources S1..Sn in order of first citation; drop uncited ones."""
+    by_id = {src["id"]: src for src in sources}
+    order = [sid for sid in cited_ids(report) if sid in by_id]
+    mapping = {old: f"S{i}" for i, old in enumerate(order, 1)}
+    report = CITE_RE.sub(lambda m: f"[{mapping[m.group(1)]}]" if m.group(1) in mapping else "", report)
+    return report, [{**by_id[old], "id": mapping[old]} for old in order]
+
+
 def finalize(state: ResearchState) -> dict:
-    report = state["report"]
-    order = cited_ids(report)
-    by_id = {src["id"]: src for src in state.get("sources", [])}
-    refs = "\n".join(f"[{sid}] {by_id[sid]['title']} - {by_id[sid]['url']}" for sid in order if sid in by_id)
+    report, cited = renumber_citations(state["report"], state.get("sources", []))
+    refs = "\n".join(f"[{src['id']}] {src['title']} - {src['url']}" for src in cited)
     ver = state.get("verification", {})
     metrics = {
         "sub_questions": len(state.get("sub_questions", [])),
         "sources_found": len(state.get("sources", [])),
-        "sources_cited": len(order),
+        "sources_cited": len(cited),
         "claims_checked": ver.get("checked", 0),
         "claims_supported": ver.get("supported", 0),
         "claims_removed": len(ver.get("removed", [])),

@@ -6,6 +6,8 @@ Today is {today}. Topic: {topic}"""
 RESEARCHER = """Extract the facts that answer the sub-question from the numbered sources.
 Rules: one fact per finding; keep numbers, dates and names exact; cite the source number that states it;
 skip anything the sources do not state. Return at most 8 findings.
+Relevance: the overall research topic is "{topic}". Skip any source, or any fact, that is not about this
+topic, even if it is on a related subject. Returning no findings is better than off-topic findings.
 
 Sub-question: {question}
 
@@ -16,7 +18,10 @@ WRITER = """Write a research report on: {topic}
 
 Use ONLY the findings below. Every factual sentence must end with the citation(s) of the findings it uses,
 placed before the full stop, e.g. "Revenue grew 12% in 2025 [S3]." Use only citation ids that appear below.
-Where sources disagree, say so and cite both.
+Where sources give different figures for the same thing, say explicitly that they disagree,
+give each figure with its citation, and prefer the more authoritative source (peer-reviewed journals,
+government bodies, established news agencies, company filings) over blogs and market-report sites.
+Leave out findings that are not about the topic.
 
 Structure (Markdown):
 ## Introduction
@@ -42,6 +47,8 @@ Source excerpts:
 
 CRITIC = """You are a demanding research editor. Review the report on "{topic}".
 Score it 1-10 for coverage of the topic, depth, balance and use of evidence (citations are already checked).
+Lower the score for: sections that drift off the topic; key numbers resting only on blogs, vendor pages or
+market-report sites; figures that conflict between sources without the report saying so.
 List concrete strengths and weaknesses, and up to {k} searchable follow-up questions that would fill
 the most important gaps. Return no follow-up questions if the report is already strong.
 

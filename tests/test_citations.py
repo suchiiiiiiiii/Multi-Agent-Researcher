@@ -56,3 +56,21 @@ def test_unknown_citations_and_coverage():
     assert strip_unknown_citations("A [S1] B [S9].", {"S1"}) == "A [S1] B ."
     assert citation_coverage(REPORT, min_chars=20) == 0.75
     assert cited_ids(REPORT) == ["S1", "S2", "S3"]
+
+
+def test_finalize_renumbers_cited_sources_from_s1():
+    from nexus.graph import renumber_citations
+
+    sources = [{"id": f"S{i}", "url": f"https://x.com/{i}", "title": f"T{i}"} for i in range(1, 6)]
+    report, cited = renumber_citations("A [S3]. B [S5][S3]. C [S9].", sources)
+    assert report == "A [S1]. B [S2][S1]. C ."
+    assert [(c["id"], c["title"]) for c in cited] == [("S1", "T3"), ("S2", "T5")]
+
+
+def test_rank_demotes_market_report_sites():
+    ranked = rank_results([
+        {"url": "https://dataintelo.com/report/x", "snippet": "x" * 600},
+        {"url": "https://www.nature.com/articles/y", "snippet": "x" * 100},
+        {"url": "https://example.org/z", "snippet": "x" * 300},
+    ])
+    assert ranked[-1]["url"].startswith("https://dataintelo")

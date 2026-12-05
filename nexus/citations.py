@@ -10,6 +10,8 @@ LIST_PREFIX_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)")
 
 CREDIBLE = ("reuters", "apnews", "bloomberg", "ft.com", "nature.com", "arxiv.org", "science.org",
             ".gov", ".edu", "who.int", "oecd.org", "europa.eu", "investopedia")
+WEAK = ("marketresearch", "dataintelo", "marketsandmarkets", "precedenceresearch", "/blogs/", "medium.com",
+        "linkedin.com/pulse")
 LOW_VALUE = ("youtube.com", "tiktok.com", "facebook.com", "instagram.com", "pinterest.")
 
 
@@ -24,6 +26,7 @@ def rank_results(results: list[dict]) -> list[dict]:
     def score(r: dict) -> float:
         url = r.get("url", "").lower()
         s = 3.0 if any(d in url for d in CREDIBLE) else 0.0
+        s -= 2.0 if any(d in url for d in WEAK) else 0.0
         return s + min(len(r.get("snippet", "")), 600) / 200
 
     kept = [r for r in results if r.get("url") and not any(d in r["url"].lower() for d in LOW_VALUE)]
