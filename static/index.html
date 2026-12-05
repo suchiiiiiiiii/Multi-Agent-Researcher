@@ -427,7 +427,7 @@ function handle(e){
       else S.critique='done';
       break;
     case 'done':
-      clearInterval(timer); run.seconds=(Date.now()-run.started)/1000; run.report=e.report||''; run.metrics=e.metrics||{};
+      clearInterval(timer); run.seconds=(Date.now()-run.started)/1000; run.report=e.report||''; run.metrics=e.metrics||{}; if(e.critique) run.critique=e.critique;
       Object.keys(S).forEach(k=>{ if(S[k]!=='done') S[k]='done'; });
       saveRun(run); setStatus('ok', readyText); toast('Report ready'); break;
     case 'error':

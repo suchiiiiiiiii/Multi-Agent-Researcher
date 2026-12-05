@@ -98,3 +98,13 @@ def test_best_passages_finds_evidence_deep_in_the_page():
     out = best_passages(page, "Toyota targets 2027 for solid-state batteries", k=1, window=300)
     assert "2027" in out and "Toyota" in out
     assert len(out) <= 300
+
+
+def test_critic_mentions_follow_final_numbering():
+    from nexus.graph import finalize
+
+    state = {"report": "A [S2]. B [S9].", "sources": [{"id": f"S{i}", "url": f"https://x.com/{i}", "title": f"T{i}"} for i in range(1, 12)],
+             "critique": {"score": 7, "weaknesses": ["Relies heavily on S2.", "Cites S9 and S11 only."]}, "sub_questions": []}
+    out = finalize(state)
+    assert out["critique"]["weaknesses"] == ["Relies heavily on source 1.", "Cites source 2 and an uncited source only."]
+    assert "[S1]" in out["final_report"] and "[S2]" in out["final_report"]

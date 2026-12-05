@@ -90,7 +90,8 @@ async def research_stream(request: Request, topic: str = Query(min_length=3, max
             metrics = final.get("metrics", {})
             metrics["seconds"] = round(time.perf_counter() - started, 1)
             metrics["tokens"] = sum(u.get("total_tokens", 0) for u in usage.usage_metadata.values())
-            yield _sse({"type": "done", "report": final.get("final_report", ""), "metrics": metrics})
+            yield _sse({"type": "done", "report": final.get("final_report", ""), "metrics": metrics,
+                        "critique": final.get("critique")})
         except Exception as exc:  # surface errors to the UI instead of a dropped stream
             yield _sse({"type": "error", "message": str(exc)[:300]})
 

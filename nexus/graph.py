@@ -7,6 +7,7 @@ critique -> finalize
 from __future__ import annotations
 
 import operator
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Annotated, TypedDict
@@ -234,8 +235,20 @@ def renumber_citations(report: str, sources: list[dict]) -> tuple[str, list[dict
     return report, [{**by_id[old], "id": mapping[old]} for old in order]
 
 
+def renumber_mentions(text: str, mapping: dict[str, str]) -> str:
+    """Rewrite S# mentions in free text (e.g. the critic's notes) to the final numbering."""
+    return re.sub(r"\bS(\d+)\b", lambda m: f"source {mapping[m.group(0)][1:]}" if m.group(0) in mapping
+                  else "an uncited source", text)
+
+
 def finalize(state: ResearchState) -> dict:
     report, cited = renumber_citations(state["report"], state.get("sources", []))
+    by_id = {src["id"]: src for src in state.get("sources", [])}
+    mapping = {old: f"S{i}" for i, old in enumerate([x for x in cited_ids(state["report"]) if x in by_id], 1)}
+    crit = dict(state.get("critique") or {})
+    for key in ("strengths", "weaknesses", "weak_evidence", "off_topic_sections"):
+        if crit.get(key):
+            crit[key] = [renumber_mentions(x, mapping) for x in crit[key]]
     refs = "\n".join(f"[{src['id']}] {src['title']} - {src['url']}" for src in cited)
     ver = state.get("verification", {})
     metrics = {
@@ -252,7 +265,7 @@ def finalize(state: ResearchState) -> dict:
         "research_rounds": 1 + state.get("iteration", 0),
     }
     final = f"{report}\n\n## Sources\n\n{refs}" if refs else report
-    return {"final_report": final, "metrics": metrics}
+    return {"final_report": final, "metrics": metrics, "critique": crit}
 
 
 def build_graph():
