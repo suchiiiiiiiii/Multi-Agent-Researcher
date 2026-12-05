@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus Research</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:#07020f; color:#fff; min-height:100vh; overflow-x:hidden; }
+
+  .orb { position:fixed; border-radius:50%; pointer-events:none; z-index:0; }
+  .orb1 { width:500px;height:500px;background:radial-gradient(circle,rgba(120,40,200,0.35),transparent 70%);top:-150px;left:-100px; }
+  .orb2 { width:400px;height:400px;background:radial-gradient(circle,rgba(80,60,210,0.25),transparent 70%);top:0;right:-80px; }
+  .orb3 { width:450px;height:450px;background:radial-gradient(circle,rgba(180,50,220,0.2),transparent 70%);bottom:-100px;right:10%; }
+
+  .wrap { position:relative;z-index:2;max-width:780px;margin:0 auto;padding:0 28px 80px; }
+
+  /* NAV */
+  nav { display:flex;align-items:center;justify-content:space-between;padding:26px 0 0; }
+  .logo { font-family:'Syne',sans-serif;font-weight:800;font-size:16px;display:flex;align-items:center;gap:7px;letter-spacing:-0.3px; }
+  .logo-dot { width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#c084fc,#818cf8);box-shadow:0 0 10px rgba(168,85,247,0.8);animation:glow 2s ease infinite; }
+  @keyframes glow { 0%,100%{opacity:1}50%{opacity:0.5} }
+  .nav-links { display:flex;gap:24px;font-size:13px;color:rgba(255,255,255,0.42); }
+  .nav-links span { cursor:pointer;transition:color 0.2s; }
+  .nav-links span:hover { color:#fff; }
+  .nav-btn { background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);border-radius:20px;padding:6px 16px;font-size:13px;color:#c084fc;font-weight:500;cursor:pointer;transition:background 0.2s;font-family:'DM Sans',sans-serif; }
+  .nav-btn:hover { background:rgba(168,85,247,0.22); }
+
+  /* HERO */
+  .hero { text-align:center;padding:52px 0 40px; }
+  .eyebrow { display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:99px;padding:5px 14px;font-size:11px;letter-spacing:0.09em;color:rgba(255,255,255,0.45);text-transform:uppercase;margin-bottom:24px; }
+  .edot { width:5px;height:5px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;animation:glow 2s ease infinite; }
+  h1 { font-family:'Syne',sans-serif;font-size:clamp(36px,5.5vw,54px);font-weight:800;line-height:1.08;letter-spacing:-1.5px;margin-bottom:18px; }
+  .grad { background:linear-gradient(90deg,#e879f9,#a78bfa 55%,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text; }
+  .sub { font-size:15px;line-height:1.7;color:rgba(255,255,255,0.42);max-width:480px;margin:0 auto;font-weight:300; }
+
+  /* SEARCH */
+  .search-box { margin:32px auto 0;max-width:620px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.1);border-radius:18px;padding:5px 5px 5px 18px;display:flex;align-items:center;gap:10px;backdrop-filter:blur(16px);transition:border-color 0.3s,box-shadow 0.3s; }
+  .search-box:focus-within { border-color:rgba(168,85,247,0.5);box-shadow:0 0 0 3px rgba(168,85,247,0.09); }
+  .search-icon { color:rgba(255,255,255,0.28);flex-shrink:0; }
+  .search-input { flex:1;background:transparent;border:none;outline:none;color:#fff;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:300;padding:13px 0;caret-color:#a855f7;min-width:0; }
+  .search-input::placeholder { color:rgba(255,255,255,0.22); }
+  .search-btn { flex-shrink:0;background:linear-gradient(135deg,#a855f7,#6366f1);border:none;border-radius:14px;padding:12px 22px;color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:7px;transition:opacity 0.2s,transform 0.15s; }
+  .search-btn:hover { opacity:0.88;transform:scale(1.02); }
+  .search-btn:active { transform:scale(0.97); }
+  .btn-icon { font-size:14px;animation:spin 4s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  /* CHIPS */
+  .chips { display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px auto 0;max-width:620px; }
+  .chip { background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:99px;padding:5px 13px;font-size:12px;color:rgba(255,255,255,0.38);cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;white-space:nowrap; }
+  .chip:hover { background:rgba(168,85,247,0.12);border-color:rgba(168,85,247,0.3);color:#c084fc; }
+
+  /* DIVIDER */
+  .divider { display:flex;align-items:center;gap:16px;margin:52px 0 28px; }
+  .dline { flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.07),transparent); }
+  .dlabel { font-size:11px;letter-spacing:0.1em;color:rgba(255,255,255,0.2);text-transform:uppercase;white-space:nowrap; }
+
+  /* FEATURE CARDS */
+  .feats { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:36px; }
+  .feat { background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:22px 18px;transition:all 0.25s;position:relative;overflow:hidden; }
+  .feat::after { content:'';position:absolute;inset:0;border-radius:16px;opacity:0;transition:opacity 0.25s; }
+  .feat.p::after { background:radial-gradient(circle at 0 0,rgba(168,85,247,0.13),transparent 60%); }
+  .feat.b::after { background:radial-gradient(circle at 0 0,rgba(99,102,241,0.13),transparent 60%); }
+  .feat.k::after { background:radial-gradient(circle at 0 0,rgba(232,121,249,0.13),transparent 60%); }
+  .feat:hover { transform:translateY(-3px);border-color:rgba(255,255,255,0.12); }
+  .feat:hover::after { opacity:1; }
+  .ficon { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;margin-bottom:14px; }
+  .feat.p .ficon { background:rgba(168,85,247,0.15); }
+  .feat.b .ficon { background:rgba(99,102,241,0.15); }
+  .feat.k .ficon { background:rgba(232,121,249,0.15); }
+  .ftitle { font-family:'Syne',sans-serif;font-size:13px;font-weight:700;margin-bottom:6px;letter-spacing:-0.2px; }
+  .fbody { font-size:12px;line-height:1.6;color:rgba(255,255,255,0.35);font-weight:300; }
+
+  /* PIPELINE */
+  .pipeline { background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:16px 22px;display:flex;align-items:center;overflow-x:auto; }
+  .step { display:flex;align-items:center;gap:9px;flex:1;min-width:100px; }
+  .snum { width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:'Syne',sans-serif; }
+  .step:nth-child(1) .snum { background:rgba(168,85,247,0.2);color:#c084fc; }
+  .step:nth-child(3) .snum { background:rgba(99,102,241,0.2);color:#818cf8; }
+  .step:nth-child(5) .snum { background:rgba(232,121,249,0.2);color:#e879f9; }
+  .step:nth-child(7) .snum { background:rgba(52,211,153,0.2);color:#34d399; }
+  .sname { font-size:12px;font-weight:500;margin-bottom:1px; }
+  .sdesc { font-size:10px;color:rgba(255,255,255,0.3);line-height:1.3; }
+  .sarr { color:rgba(255,255,255,0.14);font-size:14px;padding:0 6px;flex-shrink:0; }
+
+  /* RESULTS */
+  #panel { display:none;margin-top:40px; }
+  #panel.show { display:block; }
+  .panel-title { font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:-0.5px;margin-bottom:5px; }
+  .panel-topic { font-size:13px;color:rgba(255,255,255,0.35);margin-bottom:20px; }
+  .progress-bar { height:2px;background:rgba(255,255,255,0.06);border-radius:99px;overflow:hidden;margin-bottom:20px; }
+  .progress-inner { height:100%;background:linear-gradient(90deg,#a855f7,#6366f1,#e879f9);background-size:200% 100%;animation:shimmer 1.4s linear infinite;border-radius:99px;width:100%; }
+  @keyframes shimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
+  .agents-row { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px; }
+  .apill { display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:99px;padding:5px 12px;font-size:11.5px;color:rgba(255,255,255,0.4);transition:all 0.3s; }
+  .apill.active { background:rgba(168,85,247,0.1);border-color:rgba(168,85,247,0.35);color:#c084fc; }
+  .apill.done { background:rgba(52,211,153,0.07);border-color:rgba(52,211,153,0.3);color:#34d399; }
+  .adot { width:5px;height:5px;border-radius:50%;background:currentColor; }
+  .adot.spin { animation:glow 0.7s ease infinite; }
+
+  /* REPORT CARD */
+  .report-wrap { background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:20px;overflow:hidden; }
+  .report-topbar { display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02); }
+  .report-topbar-left { display:flex;align-items:center;gap:10px; }
+  .report-title-text { font-family:'Syne',sans-serif;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:rgba(255,255,255,0.45); }
+  .dl-btn { display:flex;align-items:center;gap:6px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.28);border-radius:10px;padding:6px 14px;font-size:12px;color:#c084fc;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;white-space:nowrap; }
+  .dl-btn:hover { background:rgba(168,85,247,0.22);border-color:rgba(168,85,247,0.5); }
+  .report-body { padding:24px 26px; }
+
+  /* Markdown styles */
+  .report-body h2 { font-family:'Syne',sans-serif;font-size:17px;font-weight:800;letter-spacing:-0.3px;color:#fff;margin:28px 0 10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.07); }
+  .report-body h2:first-child { margin-top:0; }
+  .report-body h3 { font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:rgba(255,255,255,0.85);margin:20px 0 7px; }
+  .report-body p { font-size:14px;line-height:1.8;color:rgba(255,255,255,0.62);font-weight:300;margin-bottom:12px; }
+  .report-body ul { padding-left:0;margin-bottom:14px;list-style:none; }
+  .report-body ul li { font-size:14px;line-height:1.75;color:rgba(255,255,255,0.62);font-weight:300;margin-bottom:8px;padding-left:18px;position:relative; }
+  .report-body ul li::before { content:'–';position:absolute;left:0;color:rgba(168,85,247,0.6); }
+  .report-body ol { padding-left:20px;margin-bottom:14px; }
+  .report-body ol li { font-size:14px;line-height:1.75;color:rgba(255,255,255,0.62);font-weight:300;margin-bottom:8px; }
+  .report-body strong { color:rgba(255,255,255,0.88);font-weight:500; }
+  .report-body em { color:rgba(200,180,255,0.75);font-style:italic; }
+  .report-body a { color:#a78bfa;text-decoration:none; }
+  .report-body a:hover { text-decoration:underline; }
+  .report-body code { background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.2);border-radius:4px;padding:1px 6px;font-size:12px;color:#c084fc; }
+
+  /* Sources block */
+  .sources-block { margin-top:24px;padding:16px 18px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:12px; }
+  .sources-label { font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.25);margin-bottom:10px; }
+  .source-item { display:flex;align-items:flex-start;gap:8px;margin-bottom:7px; }
+  .source-num { font-size:11px;color:rgba(168,85,247,0.5);font-weight:500;flex-shrink:0;padding-top:1px;min-width:18px; }
+  .source-link { font-size:12px;color:rgba(168,85,247,0.75);text-decoration:none;word-break:break-all;transition:color 0.2s;line-height:1.5; }
+  .source-link:hover { color:#c084fc; }
+
+  .err { color:rgba(255,100,100,0.7);font-size:13px;padding:20px; }
+  a.nav-btn { text-decoration:none; }
+  .chip { user-select:none; }
+  .log { font-size:12.5px; color:rgba(255,255,255,0.5); margin-bottom:22px; display:flex; flex-direction:column; gap:6px; }
+  .log-item { padding:8px 12px; border-left:2px solid rgba(168,85,247,0.4); background:rgba(255,255,255,0.02); border-radius:0 8px 8px 0; line-height:1.55; }
+  .log-item b { color:rgba(255,255,255,0.82); font-weight:500; }
+  .log-item a { color:#a78bfa; text-decoration:none; }
+  .metrics { display:flex; flex-wrap:wrap; gap:8px; padding:14px 22px; border-bottom:1px solid rgba(255,255,255,0.06); }
+  .metric { font-size:11.5px; color:rgba(255,255,255,0.5); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:99px; padding:4px 11px; }
+  .metric b { color:#c084fc; font-weight:600; }
+  .report-body sup a { color:#a78bfa; font-size:10.5px; text-decoration:none; margin-left:1px; }
+  .critic-block { margin-top:18px; padding:16px 18px; background:rgba(168,85,247,0.05); border:1px solid rgba(168,85,247,0.18); border-radius:12px; font-size:13px; color:rgba(255,255,255,0.6); line-height:1.7; }
+  .critic-block h4 { font-family:'Syne',sans-serif; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:8px; }
+  .source-item:target { background:rgba(168,85,247,0.12); border-radius:6px; }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="wrap">
+  <nav>
+    <div class="logo"><div class="logo-dot"></div>Nexus Research</div>
+    <a class="nav-btn" href="https://github.com/suchiiiiiiiii/Multi-Agent-Researcher" target="_blank" rel="noopener">GitHub →</a>
+  </nav>
+
+  <div class="hero">
+    <div class="eyebrow"><div class="edot"></div>planner · parallel researchers · verified citations</div>
+    <h1>Research anything<br>with <span class="grad">cited, checked answers</span></h1>
+    <p class="sub">A planner splits your topic into sub-questions, researcher agents search and read sources in parallel, and every cited sentence is checked against its source before a critic decides whether more research is needed.</p>
+  </div>
+
+  <div class="search-box">
+    <svg class="search-icon" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+      <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+    </svg>
+    <input class="search-input" id="q" placeholder="What do you want to research?" autocomplete="off" maxlength="300"/>
+    <button class="search-btn" id="go-btn"><span class="btn-icon">✦</span> Generate Report</button>
+  </div>
+
+  <div class="chips">
+    <div class="chip">AI in healthcare 2026</div>
+    <div class="chip">Climate tech investment trends</div>
+    <div class="chip">Solid-state batteries for EVs</div>
+    <div class="chip">Quantum error correction progress</div>
+    <div class="chip">Remote work productivity evidence</div>
+  </div>
+
+  <div class="divider"><div class="dline"></div><div class="dlabel">How the agent works</div><div class="dline"></div></div>
+
+  <div class="feats">
+    <div class="feat p"><div class="ficon">🔍</div><div class="ftitle">Parallel researchers</div><div class="fbody">Each sub-question gets its own researcher agent with its own context: news, academic or web search, then page reading.</div></div>
+    <div class="feat b"><div class="ficon">🧾</div><div class="ftitle">Verified citations</div><div class="fbody">Every cited sentence is checked against the source text. Unsupported claims are removed before you see the report.</div></div>
+    <div class="feat k"><div class="ficon">✦</div><div class="ftitle">Critic loop</div><div class="fbody">A critic scores the report and sends gaps back for another research round, up to a fixed budget.</div></div>
+  </div>
+
+  <div class="dlabel" style="margin-bottom:12px;">Agent graph (LangGraph)</div>
+  <div class="pipeline">
+    <div class="step"><div class="snum">1</div><div><div class="sname">Planner</div><div class="sdesc">Sub-questions</div></div></div>
+    <div class="sarr">→</div>
+    <div class="step"><div class="snum">2</div><div><div class="sname">Researchers</div><div class="sdesc">In parallel</div></div></div>
+    <div class="sarr">→</div>
+    <div class="step"><div class="snum">3</div><div><div class="sname">Writer + verifier</div><div class="sdesc">Cited, checked</div></div></div>
+    <div class="sarr">→</div>
+    <div class="step"><div class="snum">4</div><div><div class="sname">Critic</div><div class="sdesc">Loop or finish</div></div></div>
+  </div>
+
+  <div id="panel">
+    <div class="panel-title" id="ptitle"></div>
+    <div class="panel-topic" id="ptopic"></div>
+    <div class="progress-bar" id="pbar"><div class="progress-inner"></div></div>
+    <div class="agents-row" id="arow"></div>
+    <div class="log" id="log"></div>
+    <div id="result-area"></div>
+  </div>
+</div>
+
+<script>
+const STEPS = [
+  {id:'plan',      name:'Planner'},
+  {id:'research',  name:'Researchers'},
+  {id:'draft',     name:'Writer'},
+  {id:'verify',    name:'Citation verifier'},
+  {id:'critique',  name:'Critic'},
+];
+const $ = id => document.getElementById(id);
+let es = null, last = {topic:'', html:'', sources:'', critique:null};
+
+function esc(t){
+  return String(t ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function safeUrl(u){ return /^https?:\/\//i.test(u) ? u : '#'; }
+
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { $('q').value = c.textContent; $('q').focus(); }));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+$('go-btn').addEventListener('click', go);
+
+function setPill(id, state){
+  const el = $('p-' + id); if (!el) return;
+  el.className = 'apill ' + state;
+  el.querySelector('.adot').className = 'adot' + (state === 'active' ? ' spin' : '');
+}
+function log(html){ const d = document.createElement('div'); d.className = 'log-item'; d.innerHTML = html; $('log').appendChild(d); }
+
+/* Markdown -> HTML. Input is escaped first, so model output can never inject markup. */
+function renderMd(md){
+  const lines = esc(md).split('\n'); let html = '', list = null;
+  const inline = t => t
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\s][^*]*?)\*/g, '<em>$1</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[(S\d+)\]/g, '<sup><a href="#src-$1">$1</a></sup>');
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of lines){
+    const t = raw.trim();
+    if (!t){ close(); continue; }
+    let m;
+    if ((m = t.match(/^(#{1,3})\s+(.+)/))){ close(); const lvl = m[1].length === 3 ? 'h3' : 'h2'; html += `<${lvl}>${inline(m[2])}</${lvl}>`; continue; }
+    if ((m = t.match(/^[-*•]\s+(.+)/))){ if (list !== 'ul'){ close(); html += '<ul>'; list = 'ul'; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = t.match(/^\d+[.)]\s+(.+)/))){ if (list !== 'ol'){ close(); html += '<ol>'; list = 'ol'; } html += `<li>${inline(m[1])}</li>`; continue; }
+    close(); html += `<p>${inline(t)}</p>`;
+  }
+  close(); return html;
+}
+
+function splitSources(report){
+  const i = report.search(/^## Sources\s*$/m);
+  if (i < 0) return {body: report, sources: []};
+  const sources = report.slice(i).split('\n').map(l => l.match(/^\[(S\d+)\]\s+(.*?)\s+-\s+(https?:\/\/\S+)\s*$/)).filter(Boolean)
+    .map(m => ({id: m[1], title: m[2], url: m[3]}));
+  return {body: report.slice(0, i).trim(), sources};
+}
+
+function sourcesHtml(list){
+  if (!list.length) return '';
+  return `<div class="sources-block"><div class="sources-label">Sources</div>${list.map(s => `
+    <div class="source-item" id="src-${esc(s.id)}"><span class="source-num">[${esc(s.id)}]</span>
+    <a class="source-link" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(s.title)}</a></div>`).join('')}</div>`;
+}
+
+function critiqueHtml(c){
+  if (!c) return '';
+  const li = arr => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
+  return `<div class="critic-block"><h4>Critic review · ${esc(c.score)}/10</h4>
+    ${c.strengths?.length ? `<div><b>Strengths</b><ul>${li(c.strengths)}</ul></div>` : ''}
+    ${c.weaknesses?.length ? `<div><b>Weaknesses</b><ul>${li(c.weaknesses)}</ul></div>` : ''}</div>`;
+}
+
+function go(){
+  const q = $('q').value.trim();
+  if (q.length < 3){ $('q').focus(); return; }
+  if (es) es.close();
+  last = {topic: q, html: '', sources: '', critique: null};
+
+  $('panel').className = 'show';
+  $('ptitle').textContent = 'Researching…';
+  $('ptopic').textContent = '"' + q + '"';
+  $('pbar').style.display = 'block';
+  $('log').innerHTML = ''; $('result-area').innerHTML = '';
+  $('arow').innerHTML = STEPS.map(s => `<div class="apill" id="p-${s.id}"><span class="adot"></span>${s.name}</div>`).join('');
+  $('go-btn').disabled = true;
+  setPill('plan', 'active');
+  $('panel').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+
+  let done = false, researched = 0;
+  es = new EventSource('/api/research/stream?topic=' + encodeURIComponent(q));
+  es.onmessage = ev => {
+    const e = JSON.parse(ev.data);
+    switch (e.type){
+      case 'plan':
+        setPill('plan', 'done'); setPill('research', 'active');
+        log('<b>Plan:</b> ' + e.sub_questions.map(s => `${esc(s.question)} <i>(${esc(s.angle)})</i>`).join(' · '));
+        break;
+      case 'research':
+        researched++;
+        log(`<b>Researcher ${researched}</b> · ${esc(e.question || 'no results')} · ${e.sources.length} sources, ${e.findings} findings`);
+        break;
+      case 'draft':
+        setPill('research', 'done'); setPill('draft', 'active');
+        log(`<b>Writer</b> drafting from ${e.sources} unique sources`);
+        break;
+      case 'verify':
+        setPill('draft', 'done'); setPill('verify', 'active');
+        log(`<b>Verifier</b> checked ${e.checked} cited claims: ${e.supported} supported, ${e.removed.length} removed`);
+        break;
+      case 'critique':
+        setPill('verify', 'done'); setPill('critique', 'active');
+        last.critique = e;
+        if (e.will_research_more){
+          log(`<b>Critic</b> scored ${esc(e.score)}/10 and requested more research: ${(e.follow_up_questions || []).map(esc).join(' · ')}`);
+          ['research', 'draft', 'verify'].forEach(id => setPill(id, ''));
+          setPill('research', 'active');
+        } else {
+          log(`<b>Critic</b> scored ${esc(e.score)}/10 · report accepted`);
+        }
+        break;
+      case 'done':
+        done = true; es.close(); setPill('critique', 'done');
+        render(e.report, e.metrics); break;
+      case 'error':
+        done = true; es.close(); fail(e.message); break;
+    }
+  };
+  es.onerror = () => { if (!done){ es.close(); fail('Connection lost, or the hourly research limit was reached.'); } };
+}
+
+function fail(msg){
+  $('pbar').style.display = 'none'; $('go-btn').disabled = false;
+  $('ptitle').textContent = 'Something went wrong';
+  $('result-area').innerHTML = `<div class="err">Error: ${esc(msg)}</div>`;
+}
+
+function render(report, m){
+  $('pbar').style.display = 'none'; $('go-btn').disabled = false;
+  $('ptitle').textContent = 'Research Report';
+  const {body, sources} = splitSources(report || '');
+  last.html = renderMd(body); last.sources = sourcesHtml(sources);
+  const pct = x => x == null ? '–' : Math.round(x * 100) + '%';
+  const metrics = [
+    ['Sources cited', m.sources_cited], ['Claims verified', `${m.claims_supported ?? 0}/${m.claims_checked ?? 0}`],
+    ['Citation coverage', pct(m.citation_coverage)], ['Critic', (m.critic_score ?? '–') + '/10'],
+    ['Research rounds', m.research_rounds], ['Time', (m.seconds ?? '–') + 's'], ['Tokens', (m.tokens || 0).toLocaleString()],
+  ].map(([k, v]) => `<span class="metric">${esc(k)} <b>${esc(v)}</b></span>`).join('');
+
+  $('result-area').innerHTML = `
+    <div class="report-wrap">
+      <div class="report-topbar">
+        <div class="report-topbar-left"><span style="font-size:15px;">📄</span><span class="report-title-text">Report</span></div>
+        <button class="dl-btn" id="dl-btn">↓ Download PDF</button>
+      </div>
+      <div class="metrics">${metrics}</div>
+      <div class="report-body">${last.html}${last.sources}${critiqueHtml(last.critique)}</div>
+    </div>`;
+  $('dl-btn').addEventListener('click', download);
+}
+
+function download(){
+  const win = window.open('', '_blank'); if (!win) return;
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Nexus Research: ${esc(last.topic)}</title>
+  <style>body{font-family:Georgia,serif;max-width:760px;margin:40px auto;padding:0 24px;color:#111;line-height:1.65}
+  h1,h2,h3{font-family:Helvetica,Arial,sans-serif}h2{border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:28px}
+  sup a{color:#5b3fd6;text-decoration:none}.source-item{font-size:13px;margin:4px 0}.source-num{color:#666;margin-right:6px}
+  .sources-label{font-weight:bold;margin-top:28px}a{color:#5b3fd6}</style></head>
+  <body><h1>${esc(last.topic)}</h1><p style="color:#666">Generated by Nexus Research · ${esc(new Date().toLocaleString())}</p>
+  ${last.html}${last.sources}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  win.document.close();
+}
+
+</script>
+</body>
+</html>

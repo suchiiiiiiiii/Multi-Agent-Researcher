@@ -228,3 +228,6 @@ $RECYCLE.BIN/
 *.msm
 *.msp
 *.lnk
+# Eval outputs
+evals/results/
+!.env.example

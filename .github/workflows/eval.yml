@@ -1,0 +1,33 @@
+name: eval
+# Live eval against real search + LLM. Runs on demand, or on PRs when API secrets exist.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Number of questions"
+        default: "3"
+  pull_request:
+    paths: ["nexus/**", "evals/**"]
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Gate on citation precision
+        if: env.GOOGLE_API_KEY != '' && env.TAVILY_API_KEY != ''
+        run: python -m evals.run_eval --mode nexus --limit ${{ github.event.inputs.limit || '3' }} --min-precision 0.85
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results/
+          if-no-files-found: ignore
