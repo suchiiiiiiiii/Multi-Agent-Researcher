@@ -28,6 +28,7 @@ class Findings(BaseModel):
 class Verdict(BaseModel):
     claim_id: int
     supported: bool = Field(description="True only if the cited source text supports the claim")
+    on_topic: bool = Field(default=True, description="False if the claim is not about the research topic")
     reason: str = ""
 
 
@@ -39,6 +40,10 @@ class Critique(BaseModel):
     score: int = Field(ge=1, le=10)
     strengths: list[str] = Field(default_factory=list)
     weaknesses: list[str] = Field(default_factory=list)
+    off_topic_sections: list[str] = Field(default_factory=list, description="Parts of the report not about the topic")
+    weak_evidence: list[str] = Field(
+        default_factory=list,
+        description="Key numbers or claims that rest only on blogs, vendor pages or market-report sites")
     follow_up_questions: list[str] = Field(
         default_factory=list, description="Searchable questions that would fill the most important gaps"
     )

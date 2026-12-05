@@ -35,9 +35,12 @@ Sub-questions researched:
 Findings:
 {findings}"""
 
-VERIFIER = """You are a strict fact-checker. For each numbered claim, decide whether the text of its cited
-source(s) supports it. A claim is supported only if the source states it or it follows directly.
-Wrong numbers, dates, or stronger wording than the source = not supported.
+VERIFIER = """You are a strict fact-checker for a report on "{topic}".
+For each numbered claim decide two things:
+1. supported: does the text of its cited source(s) support it? Only if the source states it or it follows
+   directly. Wrong numbers, dates, or stronger wording than the source = not supported.
+2. on_topic: is the claim about "{topic}"? A claim about a different technology or product, even a related
+   one, is off topic.
 
 Claims:
 {claims}
@@ -49,8 +52,11 @@ CRITIC = """You are a demanding research editor. Review the report on "{topic}".
 Score it 1-10 for coverage of the topic, depth, balance and use of evidence (citations are already checked).
 Lower the score for: sections that drift off the topic; key numbers resting only on blogs, vendor pages or
 market-report sites; figures that conflict between sources without the report saying so.
-List concrete strengths and weaknesses, and up to {k} searchable follow-up questions that would fill
-the most important gaps. Return no follow-up questions if the report is already strong.
+List concrete strengths and weaknesses. Fill off_topic_sections and weak_evidence precisely (empty if none).
+Give up to {k} searchable follow-up questions that would fill
+the most important gaps; for weak evidence, ask questions that would find authoritative sources
+(peer-reviewed papers, company filings, government or agency reports). Return no follow-up questions
+if the report is already strong.
 
 Report:
 {report}"""

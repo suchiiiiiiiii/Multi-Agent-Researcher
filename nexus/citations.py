@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 
 CITE_RE = re.compile(r"\[(S\d+)\]")
+MULTI_CITE_RE = re.compile(r"\[\s*(S\d+(?:\s*[,;]\s*S\d+)+)\s*\]")
 SENT_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(\[])")
 LIST_PREFIX_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)")
 
@@ -78,6 +79,11 @@ def remove_sentences(report: str, sentences: set[str]) -> str:
         if kept:
             out.append(prefix + " ".join(kept))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def normalize_citations(report: str) -> str:
+    """Turn grouped citations like [S3, S6] into [S3][S6] so every citation is parsed the same way."""
+    return MULTI_CITE_RE.sub(lambda m: "".join(f"[{x.strip()}]" for x in re.split(r"[,;]", m.group(1))), report)
 
 
 def strip_unknown_citations(report: str, valid_ids: set[str]) -> str:

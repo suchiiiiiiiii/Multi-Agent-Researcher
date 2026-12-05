@@ -74,3 +74,10 @@ def test_rank_demotes_market_report_sites():
         {"url": "https://example.org/z", "snippet": "x" * 300},
     ])
     assert ranked[-1]["url"].startswith("https://dataintelo")
+
+
+def test_grouped_citations_are_split():
+    from nexus.citations import normalize_citations
+
+    assert normalize_citations("A [S3, S6]. B [S1;S2]. C [S4].") == "A [S3][S6]. B [S1][S2]. C [S4]."
+    assert cited_ids(normalize_citations("X [S2, S9].")) == ["S2", "S9"]

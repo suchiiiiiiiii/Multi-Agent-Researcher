@@ -37,11 +37,13 @@ def main() -> None:
             elif node == "verify":
                 v = update.get("verification", {})
                 print(f"{elapsed} Verifier: {v.get('supported', 0)}/{v.get('checked', 0)} cited claims supported, "
-                      f"{len(v.get('removed', []))} removed")
+                      f"{v.get('off_topic', 0)} off-topic, {len(v.get('removed', []))} removed")
             elif node == "critique":
                 c = update["critique"]
                 more = "requesting more research" if c.get("will_research_more") else "accepted"
                 print(f"{elapsed} Critic: {c['score']}/10, {more}")
+                for issue in c.get("off_topic_sections", []) + c.get("weak_evidence", []):
+                    print(f"          ! {issue}")
             elif node == "finalize":
                 final = update
             sys.stdout.flush()

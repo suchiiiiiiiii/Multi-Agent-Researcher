@@ -19,6 +19,7 @@ from nexus import prompts
 from nexus.citations import (
     CITE_RE,
     citation_coverage,
+    normalize_citations,
     normalize_url,
     cited_ids,
     extract_cited_claims,
@@ -114,7 +115,7 @@ def synthesize(state: ResearchState, config: RunnableConfig) -> dict:
     questions = "\n".join(f"- {q['question']}" for q in state["sub_questions"])
     report = deps.text(prompts.WRITER.format(topic=state["topic"], questions=questions,
                                              findings="\n".join(lines)), writer=True)
-    report = strip_unknown_citations(report, {src["id"] for src in sources})
+    report = strip_unknown_citations(normalize_citations(report), {src["id"] for src in sources})
     return {"sources": sources, "report": report}
 
 
@@ -129,12 +130,16 @@ def verify(state: ResearchState, config: RunnableConfig) -> dict:
     excerpts = "\n\n".join(f"[{sid}] {src_by_id[sid]['title']}\n{src_by_id[sid]['content'][: s.excerpt_chars]}"
                            for sid in used if sid in src_by_id)
     claim_list = "\n".join(f"{c['id']}. {c['text']}" for c in claims)
-    result: Verification = deps.structured(Verification, prompts.VERIFIER.format(claims=claim_list, sources=excerpts))
+    result: Verification = deps.structured(
+        Verification, prompts.VERIFIER.format(topic=state["topic"], claims=claim_list, sources=excerpts))
     unsupported_ids = {v.claim_id for v in result.verdicts if not v.supported}
-    removed = [c["text"] for c in claims if c["id"] in unsupported_ids]
+    off_topic_ids = {v.claim_id for v in result.verdicts if v.supported and not v.on_topic}
+    removed = [c["text"] for c in claims if c["id"] in unsupported_ids | off_topic_ids]
     return {
         "report": remove_sentences(state["report"], set(removed)),
-        "verification": {"checked": len(claims), "supported": len(claims) - len(removed), "removed": removed},
+        "verification": {"checked": len(claims), "supported": len(claims) - len(unsupported_ids),
+                         "unsupported": len(unsupported_ids), "off_topic": len(off_topic_ids),
+                         "removed": removed},
     }
 
 
@@ -144,7 +149,9 @@ def critique(state: ResearchState, config: RunnableConfig) -> dict:
         Critique, prompts.CRITIC.format(topic=state["topic"], report=state["report"], k=s.max_followups)
     )
     crit = result.model_dump()
-    loop = (result.score < s.critic_threshold and bool(result.follow_up_questions)
+    # Loop on a low score OR on concrete, listed problems: a lenient score alone cannot wave them through.
+    has_problems = bool(result.off_topic_sections or result.weak_evidence)
+    loop = ((result.score < s.critic_threshold or has_problems) and bool(result.follow_up_questions)
             and state.get("iteration", 0) < s.max_iterations)
     crit["will_research_more"] = loop
     update: dict = {"critique": crit, "iteration": state.get("iteration", 0) + (1 if loop else 0)}
@@ -183,6 +190,7 @@ def finalize(state: ResearchState) -> dict:
         "claims_checked": ver.get("checked", 0),
         "claims_supported": ver.get("supported", 0),
         "claims_removed": len(ver.get("removed", [])),
+        "claims_off_topic": ver.get("off_topic", 0),
         "citation_coverage": citation_coverage(report),
         "critic_score": state.get("critique", {}).get("score"),
         "research_rounds": 1 + state.get("iteration", 0),
